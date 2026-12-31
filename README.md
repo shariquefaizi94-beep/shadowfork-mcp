@@ -62,6 +62,9 @@ VERDICT  REGRESSED (exit code 2)
 | `--strict` | Exit with `2` on `REGRESSED` and `0` on `VERIFIED`, for use as a CI gate |
 | `--fixed` | Use a candidate without the planted bugs, to see `VERIFIED` |
 
+To skip the build, download the JAR from the
+[latest release](https://github.com/shariquefaizi94-beep/shadowfork-mcp/releases/latest). You still need Java 21.
+
 ## How it works
 
 ```mermaid
@@ -180,6 +183,15 @@ python3 scripts/stdio_smoke.py target/shadowfork-mcp-0.1.0.jar   # after mvn pac
 
 The tests also compile the generated JUnit class and run it: it has to pass on `orders-v1` and fail on `orders-v2`. The
 Docker tests are skipped if there is no Docker daemon.
+
+### Releasing
+
+1. Set the version in `pom.xml`, `application.yml`, `TraceProofExporter`, `DemoCommandRunner`, `server.json` (also in the
+   download URL),
+   `packaging/manifest.json` and `CHANGELOG.md`.
+2. Push a tag such as `v0.1.0`. The release workflow tests, builds and publishes the GitHub release.
+3. Download `server.json` from that release, which has the bundle's checksum filled in. In the same folder, run
+   `mcp-publisher login github`, then `mcp-publisher publish`.
 
 Built with Spring Boot 4.2, Spring AI 2.1 and Testcontainers 2.
 

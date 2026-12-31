@@ -1,0 +1,20 @@
+{
+  "manifest_version": "0.3",
+  "name": "shadowfork-mcp",
+  "display_name": "ShadowFork MCP",
+  "version": "0.1.0",
+  "description": "Replay captured HTTP traffic against old and patched services and report what changed.",
+  "author": { "name": "Sharique Faizi", "url": "https://github.com/shariquefaizi94-beep" },
+  "repository": { "type": "git", "url": "https://github.com/shariquefaizi94-beep/shadowfork-mcp" },
+  "documentation": "https://github.com/shariquefaizi94-beep/shadowfork-mcp#readme",
+  "license": "MIT",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/shadowfork-mcp.jar",
+    "mcp_config": {
+      "command": "java",
+      "args": ["-jar", "${__dirname}/server/shadowfork-mcp.jar", "--spring.profiles.active=stdio"]
+    }
+  },
+  "compatibility": { "platforms": ["darwin", "linux", "win32"] }
+}
