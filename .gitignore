@@ -1,0 +1,15 @@
+target/
+*.log
+logs/
+.DS_Store
+shadowfork-audit-*.json
+
+# IDE
+.idea/
+*.iml
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath

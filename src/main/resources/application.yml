@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: shadowfork-mcp
+  threads:
+    virtual:
+      enabled: true
+  ai:
+    mcp:
+      server:
+        name: shadowfork-mcp
+        version: 0.1.0
+        type: sync
+        protocol: streamable
+        streamable-http:
+          mcp-endpoint: /mcp
+        instructions: >-
+          AI may propose. Evidence must prove. Typical flow: ingest_traffic, fork_sandbox,
+          run_replay, analyze_diff, generate_regression_test, teardown_sandbox.
+
+server:
+  port: 8095
+  # The tools can start containers and read capture files and have no authentication,
+  # so only this machine may connect unless you put your own auth in front.
+  address: 127.0.0.1
+
+shadowfork:
+  replay:
+    concurrency: 16              # 1..256 requests in flight
+    connect-timeout: 2s
+    request-timeout: 30s
+    side-effect-settle: 250ms    # wait for async webhooks after the last response
+    warmup-requests: 5           # GETs to the health path, never counted
+    # Captured credentials are stripped at ingest. Add sandbox-only ones here:
+    # extra-headers:
+    #   "[Authorization]": Bearer sandbox-token
+  diff:
+    latency-ratio: 1.5           # both latency conditions must hold to flag p99
+    latency-min-delta: 25ms
+    fail-on: MEDIUM              # lowest severity that makes the verdict REGRESSED
+    ignored-paths:
+      - $.timestamp
+      - $.requestId
+      - $.traceId
+      - $.serverVersion
+  sandbox:
+    container-port: 8080
+    health-path: /actuator/health
+    downstream-env: DOWNSTREAM_BASE_URL
+    startup-timeout: 120s
+    tap-bind-address: 127.0.0.1
+
+logging:
+  level:
+    root: WARN
+    io.github.shariquefaizi.shadowfork: INFO

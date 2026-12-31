@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Includes the Docker sandbox tests: runners have a daemon, laptops without one skip them.
+      - name: Test
+        run: mvn -B test
+
+      - name: Package
+        run: mvn -B package -DskipTests
+
+      - name: Strict demo must exit with 2
+        run: |
+          code=0
+          java -jar target/shadowfork-mcp-0.1.0.jar --demo --strict --spring.main.web-application-type=none || code=$?
+          echo "EXIT_CODE=$code"
+          test "$code" -eq 2
+
+      - name: STDIO transport keeps stdout clean
+        run: python3 scripts/stdio_smoke.py target/shadowfork-mcp-0.1.0.jar
