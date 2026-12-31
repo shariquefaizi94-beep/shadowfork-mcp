@@ -108,6 +108,19 @@ class SemanticDiffEngineTest {
     }
 
     @Test
+    void oneSlowRequestDoesNotFailTheRunButTwoDo() {
+        DiffReport once = engine.analyze(slowRun(1), null);
+        assertThat(once.divergences()).singleElement()
+                .satisfies(d -> assertThat(d.severity()).isEqualTo(DivergenceSeverity.LOW));
+        assertThat(once.verdict()).isEqualTo(DiffVerdict.VERIFIED);
+
+        DiffReport twice = engine.analyze(slowRun(2), null);
+        assertThat(twice.divergences()).singleElement()
+                .satisfies(d -> assertThat(d.severity()).isEqualTo(DivergenceSeverity.MEDIUM));
+        assertThat(twice.verdict()).isEqualTo(DiffVerdict.REGRESSED);
+    }
+
+    @Test
     void usesNearestRankPercentiles() {
         LatencyStats stats = VirtualThreadReplayEngine.stats(IntStream.rangeClosed(1, 100).asDoubleStream().toArray());
         assertThat(stats).isEqualTo(new LatencyStats(100, 50, 95, 99, 50.5, 100));
@@ -132,6 +145,15 @@ class SemanticDiffEngineTest {
             assertThat(d.baseline()).isEqualTo(baseline);
             assertThat(d.candidate()).isEqualTo(candidate);
         });
+    }
+
+    private static ReplayRun slowRun(int slow) {
+        var pairs = IntStream.range(0, 20)
+                .mapToObj(i -> pair(ok("{}", 10), ok("{}", i < slow ? 200 : 10), List.of(), List.of())).toList();
+        LatencyStats b = VirtualThreadReplayEngine.stats(pairs.stream().mapToDouble(p -> p.baseline().latencyMs()).toArray());
+        LatencyStats c = VirtualThreadReplayEngine.stats(pairs.stream().mapToDouble(p -> p.candidate().latencyMs()).toArray());
+        return new ReplayRun(new ReplaySummary("run", "s", "c", 20, 1, 1, b, c, 0, 0, 0, 0, List.of()),
+                pairs, List.of(), List.of());
     }
 
     private static HttpExchangeResult ok(String body, double latencyMs) {

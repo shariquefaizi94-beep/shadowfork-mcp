@@ -8,6 +8,11 @@ import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.spec.McpSchema;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +41,25 @@ class ShadowForkMcpContextTest {
         });
         assertThat(server.listResourceTemplates()).extracting(McpSchema.ResourceTemplate::uriTemplate)
                 .containsExactlyInAnyOrder("shadowfork://runs/{runId}/report", "shadowfork://runs/{runId}/side-effects");
+    }
+
+    @Test
+    void refusesRequestsThatNameAnotherSite() throws Exception {
+        assertThat(status("evil.example", null)).contains(" 403");
+        assertThat(status("127.0.0.1", "http://evil.example")).contains(" 403");
+        assertThat(status("127.0.0.1", "null")).contains(" 403");
+        assertThat(status("localhost", "http://localhost:6274")).doesNotContain(" 403");
+    }
+
+    /** A plain socket, because Java's HTTP client does not let a caller set Host. */
+    private String status(String host, String origin) throws IOException {
+        try (var socket = new Socket("127.0.0.1", port)) {
+            socket.getOutputStream().write(("GET /mcp HTTP/1.1\r\nHost: " + host + ":" + port + "\r\n"
+                    + (origin == null ? "" : "Origin: " + origin + "\r\n")
+                    + "Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            return new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
+                    .readLine();
+        }
     }
 
     @Test

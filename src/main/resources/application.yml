@@ -24,6 +24,9 @@ server:
   address: 127.0.0.1
 
 shadowfork:
+  http:
+    # Names a request may use in Host and Origin. Add yours if you put a proxy in front.
+    allowed-hosts: localhost,127.0.0.1,[::1]
   replay:
     concurrency: 16              # 1..256 requests in flight
     connect-timeout: 2s
@@ -36,6 +39,7 @@ shadowfork:
   diff:
     latency-ratio: 1.5           # both latency conditions must hold to flag p99
     latency-min-delta: 25ms
+    latency-min-slow-requests: 2 # fewer slow requests than this is reported as LOW
     fail-on: MEDIUM              # lowest severity that makes the verdict REGRESSED
     ignored-paths:
       - $.timestamp

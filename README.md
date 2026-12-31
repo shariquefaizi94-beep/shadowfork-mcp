@@ -109,7 +109,9 @@ java -jar target/shadowfork-mcp-0.1.0.jar
 ```
 
 The HTTP server has no authentication and can start containers and read files, so it only accepts connections from
-your own machine. Put authentication in front of it before you change `server.address`.
+your own machine, and it refuses requests whose `Host` or `Origin` names another site, which blocks DNS rebinding.
+Put authentication in front of it before you change `server.address`, and add your host name to
+`shadowfork.http.allowed-hosts`.
 
 ## Tools and resources
 
@@ -152,7 +154,7 @@ An NDJSON capture has one request per line. Only `path` is required:
 | `SCHEMA_BREAK` | Field removed or type changed; field added | HIGH; LOW if added |
 | `VALUE_DRIFT` | Different value | HIGH |
 | `SIDE_EFFECT_DIFF` | Outbound call dropped, added or changed | CRITICAL; HIGH or LOW for payload changes |
-| `LATENCY_REGRESSION` | p99 is over 1.5 times the baseline and at least 25 ms slower | MEDIUM |
+| `LATENCY_REGRESSION` | p99 is over 1.5 times the baseline and at least 25 ms slower | MEDIUM; LOW if only one request is slow |
 
 `MEDIUM` and above make the verdict `REGRESSED`. Thresholds, ignored paths (`$.a.b`, `$.list[*].c`, `$..anywhere`) and
 the fail level are in [`application.yml`](src/main/resources/application.yml).

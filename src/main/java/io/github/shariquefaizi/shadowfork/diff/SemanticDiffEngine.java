@@ -222,17 +222,26 @@ public class SemanticDiffEngine {
     private void compareLatency(ReplayRun run, List<Divergence> found) {
         LatencyStats baseline = run.summary().baselineLatency();
         LatencyStats candidate = run.summary().candidateLatency();
-        if (baseline.samples() == 0 || candidate.samples() == 0
-                || candidate.p99() <= settings.latencyBudgetMs(baseline.p99())) {
+        if (baseline.samples() == 0 || candidate.samples() == 0) {
             return;
         }
+        double budget = settings.latencyBudgetMs(baseline.p99());
+        if (candidate.p99() <= budget) {
+            return;
+        }
+        // In a small corpus p99 is the slowest request, so one pause in the JVM or the network would fail the run.
+        long slow = run.pairs().stream()
+                .filter(p -> !p.candidate().failed() && p.candidate().latencyMs() > budget)
+                .count();
+        boolean repeated = slow >= settings.latencyMinSlowRequests();
         String slowest = run.pairs().stream()
                 .filter(p -> !p.baseline().failed() && !p.candidate().failed())
                 .max(Comparator.comparingDouble(p -> p.candidate().latencyMs() - p.baseline().latencyMs()))
                 .map(p -> p.request().id()).orElse(null);
-        found.add(new Divergence(DivergenceType.LATENCY_REGRESSION, DivergenceSeverity.MEDIUM, slowest, null, null, null,
+        found.add(new Divergence(DivergenceType.LATENCY_REGRESSION,
+                repeated ? DivergenceSeverity.MEDIUM : DivergenceSeverity.LOW, slowest, null, null, null,
                 String.valueOf(baseline.p99()), String.valueOf(candidate.p99()),
-                "p99 rose from %.1f ms to %.1f ms; this request slowed down the most"
-                        .formatted(baseline.p99(), candidate.p99())));
+                "p99 rose from %.1f ms to %.1f ms; this request slowed down the most".formatted(baseline.p99(), candidate.p99())
+                        + (repeated ? "" : ". Too few slow requests to tell it from a one-off pause")));
     }
 }
