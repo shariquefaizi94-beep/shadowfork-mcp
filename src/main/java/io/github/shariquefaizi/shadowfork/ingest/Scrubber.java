@@ -3,6 +3,7 @@ package io.github.shariquefaizi.shadowfork.ingest;
 import io.github.shariquefaizi.shadowfork.core.Json;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,22 +17,37 @@ public final class Scrubber {
     public static final String REDACTED = "[REDACTED]";
 
     private static final Set<String> SENSITIVE_HEADERS = Set.of(
-            "authorization", "proxy-authorization", "cookie", "set-cookie",
-            "x-api-key", "x-auth-token", "x-session-token");
+            "authorization", "proxyauthorization", "cookie", "setcookie", "xauth", "xaccesskey");
+
+    /** A header whose name ends like this carries a credential, whatever its prefix. */
+    private static final List<String> SENSITIVE_HEADER_ENDINGS = List.of("token", "secret", "apikey");
 
     private static final Set<String> SENSITIVE_FIELDS = Set.of(
-            "email", "customeremail", "phone", "ssn", "password", "secret", "token",
-            "cardnumber", "cvv", "iban", "apikey");
+            "phone", "customerphone", "userphone", "mobile", "mobilenumber", "ssn", "pwd", "passwd",
+            "authorization", "cvv", "cvc", "iban", "privatekey", "accesskey", "secretkey", "secretaccesskey");
+
+    private static final List<String> SENSITIVE_FIELD_ENDINGS = List.of(
+            "email", "emailaddress", "phonenumber", "password", "secret", "token", "cardnumber", "apikey");
+
+    /** End in "token" but only say where a page of results starts. */
+    private static final Set<String> PAGING_FIELDS = Set.of("pagetoken", "nextpagetoken", "continuationtoken");
 
     private Scrubber() {
     }
 
     public static boolean isSensitiveHeader(String name) {
-        return SENSITIVE_HEADERS.contains(name.toLowerCase(Locale.ROOT));
+        String key = simplify(name);
+        return SENSITIVE_HEADERS.contains(key) || SENSITIVE_HEADER_ENDINGS.stream().anyMatch(key::endsWith);
     }
 
     public static boolean isSensitiveField(String name) {
-        return SENSITIVE_FIELDS.contains(name.toLowerCase(Locale.ROOT).replace("_", "").replace("-", ""));
+        String key = simplify(name);
+        return SENSITIVE_FIELDS.contains(key)
+                || !PAGING_FIELDS.contains(key) && SENSITIVE_FIELD_ENDINGS.stream().anyMatch(key::endsWith);
+    }
+
+    private static String simplify(String name) {
+        return name.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
     }
 
     /** Scrubs a JSON or form-encoded body. Other text is returned unchanged. */
@@ -55,7 +71,8 @@ public final class Scrubber {
         if (node instanceof ObjectNode object) {
             for (String name : object.propertyNames().stream().toList()) {
                 JsonNode value = object.get(name);
-                if (isSensitiveField(name) && !value.isNull()) {
+                // A flag such as "sendEmail": true is not personal data, and redacting it would change the request.
+                if (isSensitiveField(name) && !value.isNull() && !value.isBoolean()) {
                     object.put(name, REDACTED);
                     redactions.incrementAndGet();
                 } else {

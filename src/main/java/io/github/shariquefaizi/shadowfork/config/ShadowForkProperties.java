@@ -32,11 +32,13 @@ public record ShadowForkProperties(
     /**
      * p99 is flagged only if it exceeds both baseline * latencyRatio and baseline + latencyMinDelta.
      *
+     * @param latencyMinSlowRequests with fewer candidate requests over that limit, the finding is only LOW
      * @param failOn lowest severity that turns the verdict into REGRESSED
      */
     public record Diff(
             @DefaultValue("1.5") double latencyRatio,
             @DefaultValue("25ms") Duration latencyMinDelta,
+            @DefaultValue("2") int latencyMinSlowRequests,
             @DefaultValue("MEDIUM") DivergenceSeverity failOn,
             @DefaultValue({"$.timestamp", "$.requestId", "$.traceId", "$.serverVersion"})
             List<String> ignoredPaths) {

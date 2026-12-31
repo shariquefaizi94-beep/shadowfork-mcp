@@ -62,6 +62,9 @@ VERDICT  REGRESSED (exit code 2)
 | `--strict` | Exit with `2` on `REGRESSED` and `0` on `VERIFIED`, for use as a CI gate |
 | `--fixed` | Use a candidate without the planted bugs, to see `VERIFIED` |
 
+To skip the build, download the JAR from the
+[latest release](https://github.com/shariquefaizi94-beep/shadowfork-mcp/releases/latest). You still need Java 21.
+
 ## How it works
 
 ```mermaid
@@ -109,7 +112,9 @@ java -jar target/shadowfork-mcp-0.1.0.jar
 ```
 
 The HTTP server has no authentication and can start containers and read files, so it only accepts connections from
-your own machine. Put authentication in front of it before you change `server.address`.
+your own machine, and it refuses requests whose `Host` or `Origin` names another site, which blocks DNS rebinding.
+Put authentication in front of it before you change `server.address`, and add your host name to
+`shadowfork.http.allowed-hosts`.
 
 ## Tools and resources
 
@@ -152,7 +157,7 @@ An NDJSON capture has one request per line. Only `path` is required:
 | `SCHEMA_BREAK` | Field removed or type changed; field added | HIGH; LOW if added |
 | `VALUE_DRIFT` | Different value | HIGH |
 | `SIDE_EFFECT_DIFF` | Outbound call dropped, added or changed | CRITICAL; HIGH or LOW for payload changes |
-| `LATENCY_REGRESSION` | p99 is over 1.5 times the baseline and at least 25 ms slower | MEDIUM |
+| `LATENCY_REGRESSION` | p99 is over 1.5 times the baseline and at least 25 ms slower | MEDIUM; LOW if only one request is slow |
 
 `MEDIUM` and above make the verdict `REGRESSED`. Thresholds, ignored paths (`$.a.b`, `$.list[*].c`, `$..anywhere`) and
 the fail level are in [`application.yml`](src/main/resources/application.yml).
@@ -178,6 +183,15 @@ python3 scripts/stdio_smoke.py target/shadowfork-mcp-0.1.0.jar   # after mvn pac
 
 The tests also compile the generated JUnit class and run it: it has to pass on `orders-v1` and fail on `orders-v2`. The
 Docker tests are skipped if there is no Docker daemon.
+
+### Releasing
+
+1. Set the version in `pom.xml`, `application.yml`, `TraceProofExporter`, `DemoCommandRunner`, `server.json` (also in the
+   download URL),
+   `packaging/manifest.json` and `CHANGELOG.md`.
+2. Push a tag such as `v0.1.0`. The release workflow tests, builds and publishes the GitHub release.
+3. Download `server.json` from that release, which has the bundle's checksum filled in. In the same folder, run
+   `mcp-publisher login github`, then `mcp-publisher publish`.
 
 Built with Spring Boot 4.2, Spring AI 2.1 and Testcontainers 2.
 

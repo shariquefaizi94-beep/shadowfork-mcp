@@ -3,9 +3,11 @@ package io.github.shariquefaizi.shadowfork;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.shariquefaizi.shadowfork.ingest.Scrubber;
 import io.github.shariquefaizi.shadowfork.ingest.TrafficIngestor;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.TrafficCorpus;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.TrafficFormat;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TrafficIngestorTest {
@@ -52,6 +54,22 @@ class TrafficIngestorTest {
         assertThat(request.body()).isEqualTo("phone=%5BREDACTED%5D&amount=10");
         assertThat(corpus.summary().headersStripped()).isEqualTo(1);
         assertThat(corpus.summary().fieldsRedacted()).isEqualTo(2);
+    }
+
+    @Test
+    void scrubsPrefixedCredentialNamesButKeepsFlagsAndPaging() {
+        for (String header : List.of("X-CSRF-Token", "X-Amz-Security-Token", "X-Goog-Api-Key", "Client-Secret")) {
+            assertThat(Scrubber.isSensitiveHeader(header)).as(header).isTrue();
+        }
+        for (String field : List.of("access_token", "refreshToken", "client_secret", "userEmail", "phoneNumber",
+                "newPassword", "x-api-key")) {
+            assertThat(Scrubber.isSensitiveField(field)).as(field).isTrue();
+        }
+        for (String field : List.of("nextPageToken", "page_token", "maxTokens", "headphone", "emailVerified")) {
+            assertThat(Scrubber.isSensitiveField(field)).as(field).isFalse();
+        }
+        var corpus = ingestor.ingest("{\"path\":\"/n\",\"body\":{\"sendEmail\":true}}", null);
+        assertThat(corpus.requests().get(0).body()).isEqualTo("{\"sendEmail\":true}");
     }
 
     @Test
