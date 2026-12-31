@@ -13,14 +13,16 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 public class ShadowForkApplication {
 
     public static void main(String[] args) {
-        boolean demo = Arrays.asList(args).contains("--demo");
+        // Both run once and exit, without the MCP server.
+        boolean once = Arrays.asList(args).contains("--demo") || Arrays.asList(args).contains("--replay");
         SpringApplication app = new SpringApplication(ShadowForkApplication.class);
         app.setBannerMode(Banner.Mode.OFF);
-        if (demo) {
+        app.setLogStartupInfo(!once);
+        if (once) {
             app.setWebApplicationType(WebApplicationType.NONE);
         }
         var context = app.run(args);
-        if (demo) {
+        if (once) {
             System.exit(SpringApplication.exit(context));
         }
     }

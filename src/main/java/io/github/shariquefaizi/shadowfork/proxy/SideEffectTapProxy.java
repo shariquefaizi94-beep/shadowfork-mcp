@@ -39,12 +39,14 @@ public final class SideEffectTapProxy implements AutoCloseable {
     private final HttpServer server;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public SideEffectTapProxy(String bindAddress) {
+    /** @param port 0 to let the system pick a free one */
+    public SideEffectTapProxy(String bindAddress, int port) {
         try {
-            server = HttpServer.create(new InetSocketAddress(bindAddress, 0), 0);
+            server = HttpServer.create(new InetSocketAddress(bindAddress, port), 0);
         } catch (IOException e) {
             executor.close();
-            throw new UncheckedIOException("Could not start the side-effect tap", e);
+            throw new UncheckedIOException("Could not start the side-effect tap"
+                    + (port == 0 ? "" : " on port " + port) + ": " + e.getMessage(), e);
         }
         server.setExecutor(executor);
         server.createContext("/", this::capture);

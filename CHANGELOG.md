@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Command line mode (`--replay`) that compares two services or images without an MCP client, writes a Markdown report,
+  the audit bundle and a regression test, and exits with 0, 2 or 1.
+
 ## 0.1.0
 
 First release.

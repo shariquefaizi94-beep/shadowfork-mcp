@@ -1,15 +1,12 @@
 package io.github.shariquefaizi.shadowfork.demo;
 
+import io.github.shariquefaizi.shadowfork.cli.ConsoleReport;
 import io.github.shariquefaizi.shadowfork.core.Json;
 import io.github.shariquefaizi.shadowfork.core.ShadowForkService;
 import io.github.shariquefaizi.shadowfork.core.ShadowForkService.Analysis;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.CorpusSummary;
-import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.DiffReport;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.DiffVerdict;
-import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.Divergence;
-import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.DivergenceType;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.GeneratedTestSuite;
-import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.LatencyStats;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.ReplaySummary;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.SandboxSession;
 import io.github.shariquefaizi.shadowfork.model.ShadowForkModels.TeardownResult;
@@ -60,8 +57,7 @@ public class DemoCommandRunner implements ApplicationRunner, ExitCodeGenerator {
         out.println();
         try (var fixture = new DemoOrdersFixture(planted)) {
             CorpusSummary corpus = service.ingest(DemoOrdersFixture.traffic(), null);
-            out.printf("INGEST   %d requests (%s), %d auth headers stripped, %d personal fields redacted%n",
-                    corpus.requestCount(), corpus.format(), corpus.headersStripped(), corpus.fieldsRedacted());
+            ConsoleReport.ingest(out, corpus);
 
             SandboxSession sandbox = service.sandboxes().attachEndpoints(
                     fixture.baselineUrl(), fixture.candidateUrl(), null, true);
@@ -71,14 +67,10 @@ public class DemoCommandRunner implements ApplicationRunner, ExitCodeGenerator {
                         planted ? "AI-patched" : "fixed");
 
                 ReplaySummary replay = service.replay(sandbox.sandboxId(), corpus.corpusId(), CONCURRENCY);
-                out.printf("REPLAY   %d request pairs, %d in flight, %.0f ms%n",
-                        replay.requestCount(), replay.concurrency(), replay.durationMs());
-                printSide(out, "baseline", replay.baselineLatency(), replay.baselineSideEffects());
-                printSide(out, "candidate", replay.candidateLatency(), replay.candidateSideEffects());
-                replay.warnings().forEach(w -> out.println("         warning: " + w));
+                ConsoleReport.replay(out, replay);
 
                 Analysis analysis = service.analyze(replay.runId(), null);
-                printDiff(out, analysis.report());
+                ConsoleReport.diff(out, analysis.report());
 
                 GeneratedTestSuite tests = service.generateTest(replay.runId(), null, null);
                 out.printf("CODEGEN  %s.java with %d tests%n", tests.className(), tests.testCount());
@@ -92,24 +84,6 @@ public class DemoCommandRunner implements ApplicationRunner, ExitCodeGenerator {
             } finally {
                 TeardownResult teardown = service.teardown(sandbox.sandboxId());
                 out.printf("TEARDOWN %d taps stopped, %d errors%n", teardown.tapsStopped(), teardown.errors().size());
-            }
-        }
-    }
-
-    private static void printSide(PrintStream out, String name, LatencyStats latency, int sideEffects) {
-        out.printf("         %-9s p50 %5.1f ms   p95 %5.1f ms   p99 %5.1f ms   %d outbound calls%n",
-                name, latency.p50(), latency.p95(), latency.p99(), sideEffects);
-    }
-
-    private static void printDiff(PrintStream out, DiffReport report) {
-        out.printf("DIFF     %d divergences%n", report.totalDivergences());
-        for (DivergenceType type : DivergenceType.values()) {
-            for (Divergence d : report.divergences()) {
-                if (d.type() == type) {
-                    String where = d.sideEffect() != null ? d.sideEffect() : d.jsonPath() != null ? d.jsonPath() : "p99 ms";
-                    out.printf("         %-18s %-8s %-7s %-22s %s -> %s%n", type, d.severity(), d.requestId(), where,
-                            d.baseline(), d.candidate());
-                }
             }
         }
     }

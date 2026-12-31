@@ -65,6 +65,32 @@ VERDICT  REGRESSED (exit code 2)
 To skip the build, download the JAR from the
 [latest release](https://github.com/shariquefaizi94-beep/shadowfork-mcp/releases/latest). You still need Java 21.
 
+## Run it in CI
+
+No MCP client needed. New in 0.2.0, so build from source until that is released. With two Docker images:
+
+```bash
+java -jar target/shadowfork-mcp-0.1.0.jar --replay --traffic=traffic.ndjson \
+  --baseline-image=shop/orders:current --candidate-image=shop/orders:patched
+```
+
+With two services that are already running, start the baseline with `DOWNSTREAM_BASE_URL=http://127.0.0.1:9001` and
+the candidate with `DOWNSTREAM_BASE_URL=http://127.0.0.1:9002`, then:
+
+```bash
+java -jar target/shadowfork-mcp-0.1.0.jar --replay --traffic=traffic.ndjson \
+  --baseline-url=http://127.0.0.1:8081 --candidate-url=http://127.0.0.1:8082 \
+  --baseline-tap-port=9001 --candidate-tap-port=9002 --downstream-routed
+```
+
+Leave `--downstream-routed` out if the services still call their real downstreams: those calls then happen for real
+and are not compared. If the services run in containers, they cannot reach `127.0.0.1` on your machine, so set
+`--shadowfork.sandbox.tap-bind-address=0.0.0.0` on a trusted network and point them at your host.
+
+The exit code is `0` for `VERIFIED`, `2` for `REGRESSED` and `1` if the comparison could not run. `shadowfork-report/`
+gets `report.md` (for a pull request comment), `audit.json` and, when there are differences to test, a JUnit class.
+These files hold values from your services, so check them before you share them. `--replay --help` lists every option.
+
 ## How it works
 
 ```mermaid
