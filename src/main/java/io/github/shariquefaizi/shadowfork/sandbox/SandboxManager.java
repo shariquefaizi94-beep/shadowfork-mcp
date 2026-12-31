@@ -74,11 +74,17 @@ public class SandboxManager {
      */
     public SandboxSession attachEndpoints(String baselineUrl, String candidateUrl, String healthPath,
                                           boolean downstreamRoutedToTaps) {
+        return attachEndpoints(baselineUrl, candidateUrl, healthPath, downstreamRoutedToTaps, 0, 0);
+    }
+
+    /** Same, with fixed tap ports, so that services can be configured before the taps exist. 0 picks a free port. */
+    public SandboxSession attachEndpoints(String baselineUrl, String candidateUrl, String healthPath,
+                                          boolean downstreamRoutedToTaps, int baselineTapPort, int candidateTapPort) {
         String baseline = requireHttpUrl("baselineUrl", baselineUrl);
         String candidate = requireHttpUrl("candidateUrl", candidateUrl);
         var sandbox = new Sandbox();
         try {
-            openTaps(sandbox);
+            openTaps(sandbox, baselineTapPort, candidateTapPort);
             return register(sandbox, SandboxMode.ENDPOINT_PAIR, baseline, candidate,
                     orDefault(healthPath, defaults.healthPath()), downstreamRoutedToTaps);
         } catch (RuntimeException e) {
@@ -96,7 +102,7 @@ public class SandboxManager {
         String healthPath = orDefault(spec.healthPath(), defaults.healthPath());
         var sandbox = new Sandbox();
         try {
-            openTaps(sandbox);
+            openTaps(sandbox, 0, 0);
             Testcontainers.exposeHostPorts(sandbox.baselineTap().port(), sandbox.candidateTap().port());
             sandbox.network = Network.newNetwork();
             String baseline = startContainer(sandbox, "baseline", spec.baselineImage(), sandbox.baselineTap(),
@@ -147,9 +153,9 @@ public class SandboxManager {
         });
     }
 
-    private void openTaps(Sandbox sandbox) {
-        sandbox.taps.add(new SideEffectTapProxy(defaults.tapBindAddress()));
-        sandbox.taps.add(new SideEffectTapProxy(defaults.tapBindAddress()));
+    private void openTaps(Sandbox sandbox, int baselinePort, int candidatePort) {
+        sandbox.taps.add(new SideEffectTapProxy(defaults.tapBindAddress(), baselinePort));
+        sandbox.taps.add(new SideEffectTapProxy(defaults.tapBindAddress(), candidatePort));
     }
 
     private String startContainer(Sandbox sandbox, String alias, String image, SideEffectTapProxy tap, int port,
